@@ -1,14 +1,8 @@
 /* Runs custom tool code in a sandboxed iframe. The iframe gets its own DOM;
    errors can't crash Lathe. Communication is postMessage only. */
 
-export interface SandboxMessage {
-  type: 'ready' | 'status' | 'toast' | 'error' | 'export';
-  info?: { name?: string; state?: string };
-  message?: string;
-  stack?: string;
-  name?: string;
-  dataUrl?: string;
-}
+import { cleanSandboxMessage, type SandboxMessage } from './sandbox-messages';
+export type { SandboxMessage };
 
 export interface Sandbox {
   iframe: HTMLIFrameElement;
@@ -112,8 +106,8 @@ export function createSandbox(container: HTMLElement, css = ''): Sandbox {
 
   const onMsg = (e: MessageEvent) => {
     if (e.source !== iframe.contentWindow) return;
-    const msg = e.data as SandboxMessage;
-    if (msg && msg.type) listeners.forEach(cb => cb(msg));
+    const msg = cleanSandboxMessage(e.data);
+    if (msg) listeners.forEach(cb => cb(msg));
   };
   window.addEventListener('message', onMsg);
 
