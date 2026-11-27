@@ -43,6 +43,9 @@ interface ShellState {
   setTabSwitcherOpen: (v: boolean) => void;
   inspectorExpanded: boolean;
   setInspectorExpanded: (v: boolean) => void;
+  /** Custom tool tabs hide the shell inspector; this opens it (the Defaults panel) per tab. */
+  defaultsOpen: Record<string, boolean>;
+  toggleDefaults: (tabId: string) => void;
   tabs: Tab[];
   activeTabId: string;
   openTab: (toolId: string) => void;
@@ -95,6 +98,8 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [tabSwitcherOpen, setTabSwitcherOpen] = useState(false);
   const [inspectorExpanded, setInspectorExpanded] = useState(false);
+  const [defaultsOpen, setDefaultsOpen] = useState<Record<string, boolean>>({});
+  const toggleDefaults = useCallback((tabId: string) => setDefaultsOpen(p => ({ ...p, [tabId]: !p[tabId] })), []);
   const exportRef = useRef<(() => void) | null>(null);
   const resetToolRef = useRef<(() => void) | null>(null);
   const prefsLoaded = useRef(false);
@@ -240,14 +245,14 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     paletteOpen, setPaletteOpen, sheetOpen, setSheetOpen,
     status, setStatus, toasts, toast, exportRef, resetToolRef, runExport,
     isMobile, menuOpen, toggleMenu, tabSwitcherOpen, setTabSwitcherOpen,
-    inspectorExpanded, setInspectorExpanded,
+    inspectorExpanded, setInspectorExpanded, defaultsOpen, toggleDefaults,
     tabs, activeTabId, openTab, closeTab, reorderTabs, nextTab, prevTab,
     tabLabels, setTabLabel,
     user,
     avatarUrl, setAvatarUrl,
     authModalOpen, authModalView, showAuthModal, hideAuthModal, authCallback,
   }), [railOpen, toggleRail, trayOpen, paletteOpen, sheetOpen, status, toasts, toast, runExport,
-       isMobile, menuOpen, toggleMenu, tabSwitcherOpen, inspectorExpanded,
+       isMobile, menuOpen, toggleMenu, tabSwitcherOpen, inspectorExpanded, defaultsOpen, toggleDefaults,
        tabs, activeTabId, openTab, closeTab, reorderTabs, nextTab, prevTab, tabLabels, user, authModalOpen]);
 
   return <Ctx.Provider value={value}>{prefsReady && children}</Ctx.Provider>;

@@ -172,8 +172,10 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
     shell.toast(`${entry.name} reset to how it was shipped`);
   };
 
+  // Custom tools draw their own controls inside the sandbox, so the shell inspector (Defaults only) sits behind a toggle.
+  const wide = entry.custom && !shell.isMobile && !shell.defaultsOpen[tabId];
   const inspector = (
-    <aside className="inspector" aria-label="Inspector">
+    <aside className="inspector" aria-label="Inspector" hidden={wide}>
       <div className="inspector__tool" ref={inspectorRef} />
       {!shell.isMobile && (
         <DefaultsPanel manifest={manifest} edits={edits} onEdit={onEdit}
@@ -184,7 +186,7 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
 
   return (
     <>
-      <section className="stage" aria-label={`${entry.name} stage`}>
+      <section className={`stage${wide ? ' stage--full' : ''}`} aria-label={`${entry.name} stage`}>
         <div className="stage__tool" ref={stageRef} data-tool={entry.id} />
         {phase === 'loading' && <div className="stage__note">Loading {entry.name}</div>}
         {phase === 'error' && (
