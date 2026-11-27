@@ -73,14 +73,14 @@ function containRect(p: Extract<Prim, { kind: 'image' }>, img: ResolvedImage) {
   return { x: p.x + (p.w - w) / 2, y: p.y + (p.h - h) / 2, w, h };
 }
 
-/** Add grid slides to a PDF doc. When existingDoc is passed, adds pages to it. */
+/** Add grid slides to a PDF doc. When existingDoc is passed, the caller owns the first page. */
 export async function deckToPdf(ds: SlideDrawing[], ctx: ExportCtx, title: string, existingDoc?: any): Promise<Blob> {
   const { slideW: W, slideH: H } = ctx.cfg;
   let doc = existingDoc;
   if (!doc) { const { jsPDF } = await import('jspdf'); doc = new jsPDF({ orientation: 'landscape', unit: 'in', format: [W, H], compress: true }); doc.setProperties({ title, creator: 'Lathe Deck' }); }
   const imgs = await resolveAll(ds, ctx);
   for (let i = 0; i < ds.length; i++) {
-    if (i || existingDoc) doc.addPage([W, H], 'landscape');
+    if (i) doc.addPage([W, H], 'landscape');
     const d = ds[i];
     doc.setFillColor(...hexRgb(d.bg)); doc.rect(0, 0, W, H, 'F');
     for (const p of d.prims) {
