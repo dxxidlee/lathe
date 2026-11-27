@@ -32,10 +32,20 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
   const activeRef = useRef(active);
   const userRef = useRef(shell.user);
 
+  // Cmd+E and "Reset this tool" act on the active tab; every tab stays mounted, so hand the shell refs over on switch.
+  const ownExport = useRef<(() => void) | null>(null);
+  const ownReset = useRef<(() => void) | null>(null);
+  const claim = () => { shell.exportRef.current = ownExport.current; shell.resetToolRef.current = ownReset.current; };
+  const release = () => {
+    if (shell.exportRef.current === ownExport.current) shell.exportRef.current = null;
+    if (shell.resetToolRef.current === ownReset.current) shell.resetToolRef.current = null;
+  };
+
   useEffect(() => { userRef.current = shell.user; }, [shell.user]);
   useEffect(() => {
     activeRef.current = active;
     activeCbsRef.current.forEach(cb => cb(active));
+    if (active) claim(); else release();
   }, [active]);
 
   useEffect(() => {
@@ -107,9 +117,10 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
           statusbar: { set: info => shell.setStatus(info, entry.id), clear: () => shell.setStatus({}, entry.id) },
           onActivate, requireAuth,
         };
-        shell.resetToolRef.current = () => onResetTool();
+        ownReset.current = () => onResetTool();
         result = tool.mount(ctx);
-        shell.exportRef.current = typeof result === 'object' && result.export ? result.export : null;
+        ownExport.current = typeof result === 'object' && result.export ? result.export : null;
+        if (activeRef.current) claim();
         setPhase('ready');
         unmarkMounted = markMounted(entry.id);
       } catch (e) {
@@ -121,8 +132,8 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
     return () => {
       cancelled = true;
       unmarkMounted?.();
-      shell.exportRef.current = null;
-      shell.resetToolRef.current = null;
+      release();
+      ownExport.current = null; ownReset.current = null;
       try { if (result) (typeof result === 'function' ? result : result.unmount)(); }
       catch (e) { console.error(`[lathe] ${entry.id} failed to unmount`, e); }
       stage.replaceChildren();
