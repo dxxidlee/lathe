@@ -15,3 +15,5 @@ Found during the desktop parity baseline and deliberately left for later.
 - Sandboxed custom tools cannot add to the tray or send to other tools (see DECISIONS.md for the planned validated postMessage bridge).
 - The shell renders nothing until saved prefs load from IndexedDB; a hung IndexedDB request leaves a blank page (also true before the deep-link fix). A timeout fallback would make it safer.
 - The `check:tokens` baseline is 270 hardcoded values, mostly in tool and shell CSS; bring it down over time.
+- Make: re-saving an existing custom tool does not refresh its registry entry until reload, so the tab keeps the old code, name and defaults (`addCustomEntry` returns early for a known id, `src/tools/registry.ts`).
+- Importing hand-edited JSON with `versions` but no top-level `defaults` fails to mount the tool (`migrate` in `src/lib/custom-tools.ts` returns it unchanged). Only that tab fails.
