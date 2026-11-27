@@ -19,16 +19,25 @@ const BASE_TOOLS = TOOLS.filter(t => isReady(t) && t.id !== 'subject-audit' && t
 const TOOL_SOURCES = import.meta.glob('../tools/**/*', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
 const SOURCE_CAP = 15000;
 
+/** Source folders keep the tools' old names (CLAUDE.md "Tool IDs"); the audits share code in audit/. */
+const SOURCE_DIRS: Record<string, string[]> = {
+  contrast: ['color-check'], deck: ['bento'], 'logo-export': ['multi-export'], icons: ['icon-set'],
+  reference: ['mood-strip'], gradient: ['mesh-gradient'], recolor: ['color-swap'],
+  'subject-audit': ['subject-audit', 'audit'], 'brand-audit': ['brand-audit', 'audit'],
+};
+// index first, styles last, so the cap trims the least useful part
+const rank = (path: string) => (/\/index\.[jt]s$/.test(path) ? 0 : path.endsWith('.css') ? 2 : 1);
+
 async function loadToolSource(toolId: string): Promise<string | null> {
-  const prefix = `../tools/${toolId}/`;
+  const prefixes = (SOURCE_DIRS[toolId] ?? [toolId]).map(d => `../tools/${d}/`);
+  const paths = Object.keys(TOOL_SOURCES).filter(p => prefixes.some(x => p.startsWith(x))).sort((a, b) => rank(a) - rank(b));
   const parts: string[] = [];
-  let total = 0;
-  for (const [path, load] of Object.entries(TOOL_SOURCES)) {
-    if (!path.startsWith(prefix)) continue;
-    const content = await load();
-    total += content.length;
-    if (total > SOURCE_CAP) return null;
-    parts.push(`// ${path.slice(prefix.length)}\n${content}`);
+  let left = SOURCE_CAP;
+  for (const path of paths) {
+    const part = `// ${path.slice('../tools/'.length)}\n${await TOOL_SOURCES[path]()}`;
+    parts.push(part.slice(0, left));
+    left -= part.length;
+    if (left <= 0) break; // shortcut: trims at SOURCE_CAP chars; send a file list instead if tools outgrow it
   }
   return parts.length ? parts.join('\n\n') : null;
 }
