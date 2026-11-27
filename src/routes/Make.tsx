@@ -231,7 +231,9 @@ export function Make() {
   async function doImport(file: File) {
     try {
       const { imported, skipped } = await importLibrary(await file.text());
-      setLibrary(await loadCustomTools());
+      const lib = await loadCustomTools();
+      lib.forEach(addCustomEntry); // register like save() does, so /t/<id> opens without a reload
+      setLibrary(lib);
       shell.toast(`Imported ${imported} tool${imported !== 1 ? 's' : ''}${skipped ? `, ${skipped} skipped` : ''}`);
     } catch (e) { shell.toast(`Import failed: ${e instanceof Error ? e.message : String(e)}`); }
   }
