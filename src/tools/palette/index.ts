@@ -55,7 +55,7 @@ export const tool: LatheTool = {
 
     const conSec = section('Contrast');
     conSec.body.append(
-      button({ label: 'Open in Color-check', onClick: () => void toColorCheck() }),
+      button({ label: 'Open in Contrast', onClick: () => void toColorCheck() }),
     );
 
     const advSec = advancedSection();
