@@ -19,7 +19,7 @@ import { SharedBoard } from './routes/SharedBoard';
 import { BoardView } from './routes/BoardView';
 import { AuthModal } from './shell/AuthModal';
 import { MobileNav } from './shell/MobileNav';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './styles/auth.css';
 import './styles/mobile-nav.css';
 
@@ -39,7 +39,11 @@ function ToolView() {
     }
   }, [toolId]);
 
+  // Follow tab changes into the URL, but not on mount: on a cold load or redirect the URL wins.
+  const lastActive = useRef(shell.activeTabId);
   useEffect(() => {
+    if (lastActive.current === shell.activeTabId) return;
+    lastActive.current = shell.activeTabId;
     if (shell.activeTabId && shell.activeTabId !== toolId) {
       const path = `/t/${shell.activeTabId}`;
       navigate(path, { replace: true });

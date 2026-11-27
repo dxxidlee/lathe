@@ -98,6 +98,8 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const exportRef = useRef<(() => void) | null>(null);
   const resetToolRef = useRef<(() => void) | null>(null);
   const prefsLoaded = useRef(false);
+  // Children wait for saved tabs so a deep link opened on mount is not overwritten by the restore.
+  const [prefsReady, setPrefsReady] = useState(false);
   const migrationChecked = useRef(false);
 
   useEffect(() => {
@@ -109,6 +111,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       if (Array.isArray(p.tabs) && p.tabs.length > 0) setTabs(p.tabs as Tab[]);
       if (typeof p.activeTabId === 'string') setActiveTabId(p.activeTabId as string);
       prefsLoaded.current = true;
+      setPrefsReady(true);
     });
     getUser().then(u => {
       setUser(u); setAuthUser(u?.id ?? null); setBoardUser(u?.id ?? null);
@@ -247,7 +250,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
        isMobile, menuOpen, toggleMenu, tabSwitcherOpen, inspectorExpanded,
        tabs, activeTabId, openTab, closeTab, reorderTabs, nextTab, prevTab, tabLabels, user, authModalOpen]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}>{prefsReady && children}</Ctx.Provider>;
 }
 
 export function useShell() {
