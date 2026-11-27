@@ -3,7 +3,10 @@
 
 import { idbGet, idbSet } from './idb';
 import { cloudLoadTools, cloudSaveTool, cloudDeleteTool } from './cloud-library';
-import type { MountContext } from '../tools/types';
+import type { Asset, MountContext } from '../tools/types';
+import { createSandbox } from './tool-sandbox';
+import tokensCss from '../styles/tokens.css?raw';
+import primitiveCss from '../styles/primitives.css?raw';
 
 let _userId: string | null = null;
 export function setAuthUser(userId: string | null) { _userId = userId; }
@@ -148,19 +151,35 @@ export async function importLibrary(jsonStr: string): Promise<{ imported: number
   return { imported, skipped };
 }
 
+/** Runs a saved tool in its tab with the same isolation as the Make preview: a sandboxed blob iframe with an
+    opaque origin, so generated code cannot reach the app's storage, cookies or DOM (DECISIONS.md D11). */
 export function mountCustomTool(tool: CustomTool, ctx: MountContext): () => void {
-  let unmount: (() => void) | null = null;
-  try {
-    const result = new Function('ctx', tool.code)(ctx);
-    if (typeof result === 'function') unmount = result;
-    else if (result && typeof result === 'object' && typeof result.unmount === 'function') unmount = result.unmount;
-  } catch (e) {
-    console.error(`[lathe] custom tool "${tool.id}" crashed on mount`, e);
-    ctx.stage.textContent = '';
-    const pre = document.createElement('pre');
-    pre.style.cssText = 'color:var(--danger);padding:1rem;white-space:pre-wrap;font-size:13px';
-    pre.textContent = `Custom tool error:\n${e instanceof Error ? e.message : String(e)}`;
-    ctx.stage.appendChild(pre);
-  }
-  return unmount ?? (() => {});
+  const sb = createSandbox(ctx.stage, tokensCss + '\n' + primitiveCss);
+  let ready = false;
+  const queued: Asset[] = [];
+  const send = (a: Asset) => {
+    const reader = new FileReader();
+    reader.onload = () => sb.sendAsset({ id: a.id, name: a.name, type: a.type, dataUrl: reader.result as string });
+    reader.readAsDataURL(a.blob);
+  };
+  let errorEl: HTMLPreElement | null = null;
+  const offMsg = sb.onMessage(msg => {
+    if (msg.type === 'ready') { ready = true; sb.mount(tool.code, ctx.defaults); queued.splice(0).forEach(send); }
+    if (msg.type === 'status') ctx.statusbar.set(msg.info ?? {});
+    if (msg.type === 'toast' && msg.message) ctx.emit('toast', msg.message);
+    if (msg.type === 'error') {
+      console.error(`[lathe] custom tool "${tool.id}" error`, msg.message);
+      if (!errorEl) {
+        errorEl = document.createElement('pre');
+        errorEl.style.cssText = 'color:var(--danger);padding:1rem;white-space:pre-wrap;font-size:13px';
+        ctx.stage.prepend(errorEl);
+      }
+      errorEl.textContent = `Custom tool error:\n${msg.message || 'Unknown error'}`;
+    }
+  });
+  // Files dropped on the stage or sent from another tool reach the sandbox like Make's "Test with a file".
+  const offAssets = ctx.assets.onChange(e => {
+    if (e.type === 'load' && e.target === tool.id) { if (ready) send(e.asset); else queued.push(e.asset); }
+  });
+  return () => { offMsg(); offAssets(); sb.destroy(); };
 }
