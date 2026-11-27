@@ -17,6 +17,8 @@ export interface ToolEntry {
   dev?: boolean;
   /** True for user-generated tools. */
   custom?: boolean;
+  /** Custom tools: whether the manifest has rows, so the status bar can skip an empty Defaults toggle. */
+  hasDefaults?: boolean;
   /** Mobile support: 'full' = fully usable, 'view' = read-only, 'desktop' = hidden on mobile. */
   mobile?: 'full' | 'view' | 'desktop';
   /** Hidden from rail, Cmd+K, and keyboard shortcuts. Reachable only via direct URL. */
@@ -160,6 +162,7 @@ function entryFor(t: CustomTool): ToolEntry {
     blurb: t.description,
     milestone: 0,
     custom: true,
+    hasDefaults: !!t.defaults?.length,
     load: () => import('../lib/custom-tools').then(m => ({
       id: t.id, name: t.name, group: (GROUPS.includes(t.group as ToolGroup) ? t.group : 'Offcuts') as ToolGroup,
       defaults: t.defaults as LatheTool['defaults'],

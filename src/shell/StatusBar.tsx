@@ -7,7 +7,7 @@ export function StatusBar() {
   const shell = useShell();
   const assets = useAssets();
   const s = shell.status;
-  const custom = findTool(shell.activeTabId)?.custom;
+  const t = findTool(shell.activeTabId), custom = t?.custom && t.hasDefaults && !shell.isMobile;
   const defaultsOpen = !!shell.defaultsOpen[shell.activeTabId];
   const parts = [s.name, formatDims(s.width, s.height), formatBytes(s.bytes)].filter(Boolean);
   return (

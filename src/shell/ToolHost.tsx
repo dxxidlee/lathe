@@ -173,7 +173,7 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
   };
 
   // Custom tools draw their own controls inside the sandbox, so the shell inspector (Defaults only) sits behind a toggle.
-  const wide = entry.custom && !shell.isMobile && !shell.defaultsOpen[tabId];
+  const wide = entry.custom && !shell.isMobile && !(entry.hasDefaults && shell.defaultsOpen[tabId]);
   const inspector = (
     <aside className="inspector" aria-label="Inspector" hidden={wide}>
       <div className="inspector__tool" ref={inspectorRef} />

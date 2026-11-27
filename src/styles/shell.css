@@ -265,6 +265,7 @@
   border: 0; border-left: 1px solid var(--border);
   background: none; color: var(--text-3); font-size: var(--text-meta);
 }
+.statusbar__defaults { margin-right: calc(-1 * var(--space-5)); } /* flush against Tray: cancel the grid gap */
 .statusbar__tray:hover, .statusbar__defaults:hover { color: var(--text-1); }
 .statusbar__tray.is-active, .statusbar__defaults.is-active { background: var(--accent); color: var(--accent-text); }
 
