@@ -158,7 +158,6 @@ Each tool ships `defaults.ts`:
 `audit` → `subject-audit`, `bento` → `deck`, `color-check` → `contrast`, `multi-export` → `logo-export`, `icon-set` → `icons`, `mood-strip` → `reference`, `mesh-gradient` → `gradient`, `color-swap` → `recolor`. Old routes redirect. Settings migrate on first load.
 
 ### Send-to flows
-- Subject Audit → Deck (deck JSON)
 - Brand Audit → Deck (deck JSON)
 - Palette → Contrast (hex list)
 
