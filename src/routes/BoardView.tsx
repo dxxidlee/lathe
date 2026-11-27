@@ -33,7 +33,7 @@ export function BoardView({ boardId }: Props) {
 
   useEffect(() => {
     if (board) {
-      shell.setStatus({ name: board.name, state: `${board.items.length} images` });
+      shell.setStatus({ name: board.name, state: `${board.items.length} images` }, `board-${boardId}`);
       shell.setTabLabel(`board-${boardId}`, board.name);
     }
   }, [board]);

@@ -27,7 +27,8 @@ interface ShellState {
   sheetOpen: boolean;
   setSheetOpen: (v: boolean) => void;
   status: StatusInfo;
-  setStatus: (s: StatusInfo, tabId?: string) => void;
+  /** Always name the tab: a cleanup that runs after a tab switch would otherwise wipe the new tab's status. */
+  setStatus: (s: StatusInfo, tabId: string) => void;
   toasts: Toast[];
   toast: (message: string) => void;
   /** Set by the mounted tool when it answers Cmd+E. */
@@ -85,10 +86,9 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const [status, setStatusRaw] = useState<StatusInfo>({});
   const activeTabRef = useRef(activeTabId);
   activeTabRef.current = activeTabId;
-  const setStatus = useCallback((info: StatusInfo, tabId?: string) => {
-    const id = tabId ?? activeTabRef.current;
-    statusMap.current.set(id, info);
-    if (id === activeTabRef.current) setStatusRaw(info);
+  const setStatus = useCallback((info: StatusInfo, tabId: string) => {
+    statusMap.current.set(tabId, info);
+    if (tabId === activeTabRef.current) setStatusRaw(info);
   }, []);
   const [user, setUser] = useState<AuthUser>(null);
   const [isMobile, setIsMobile] = useState(false);

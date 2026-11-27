@@ -74,9 +74,9 @@ export function Make() {
 
   useEffect(() => {
     const state = sending ? `Building\u2026 ${elapsed}s` : tool ? tool.name : 'What do you keep doing by hand?';
-    shell.setStatus({ name: 'Make a tool', state });
+    shell.setStatus({ name: 'Make a tool', state }, 'make');
   }, [sending, elapsed, tool]);
-  useEffect(() => () => shell.setStatus({}), []);
+  useEffect(() => () => shell.setStatus({}, 'make'), []);
 
   useEffect(() => {
     if (!sending) { setElapsed(0); return; }

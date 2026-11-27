@@ -19,6 +19,7 @@ type Phase = 'loading' | 'ready' | 'error';
 export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; active?: boolean; deckId?: string }) {
   const shell = useShell();
   const navigate = useNavigate();
+  const tabId = deckId ? `deck-${deckId}` : entry.id; // status is keyed by tab, as App.tsx names tabs
   const stageRef = useRef<HTMLDivElement>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>('loading');
@@ -114,7 +115,7 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
         const ctx: MountContext = {
           defaults: values, changedDefaults: changed,
           stage, inspector, assets, settings, emit,
-          statusbar: { set: info => shell.setStatus(info, entry.id), clear: () => shell.setStatus({}, entry.id) },
+          statusbar: { set: info => shell.setStatus(info, tabId), clear: () => shell.setStatus({}, tabId) },
           onActivate, requireAuth,
         };
         ownReset.current = () => onResetTool();
@@ -138,7 +139,7 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
       catch (e) { console.error(`[lathe] ${entry.id} failed to unmount`, e); }
       stage.replaceChildren();
       inspector.replaceChildren();
-      shell.setStatus({});
+      shell.setStatus({}, tabId);
     };
     // Shell callbacks are stable; remount when the tool or its defaults change.
   }, [entry.id, version]);

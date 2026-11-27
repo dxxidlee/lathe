@@ -196,8 +196,8 @@ export function Library() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    shell.setStatus({ name: 'Library', state: loading ? 'Loading...' : `${items.length + tools.length + boards.length} items` });
-    return () => shell.setStatus({});
+    shell.setStatus({ name: 'Library', state: loading ? 'Loading...' : `${items.length + tools.length + boards.length} items` }, 'library');
+    return () => shell.setStatus({}, 'library');
   }, [loading, items, tools, boards]);
 
   useEffect(() => {
