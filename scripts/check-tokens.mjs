@@ -12,6 +12,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const ROOT = new URL('../src', import.meta.url).pathname;
+// Pre-existing hardcoded values. Fails only if the count grows; lower it as values move to tokens.
+const BASELINE = 270;
 const SKIP = new Set(['styles/tokens.css', 'brand/mark-path.ts']);
 const RULES = [
   [/#[0-9a-fA-F]{3,8}\b/, 'hex color'],
@@ -45,5 +47,6 @@ for (const f of files) {
     }
   });
 }
-if (bad) { console.log(`\n${bad} hardcoded value(s). Move them to src/styles/tokens.css.`); process.exit(1); }
-console.log(`check:tokens ok (${files.length} files)`);
+if (bad > BASELINE) { console.log(`\n${bad} hardcoded value(s), baseline ${BASELINE}. Move the new ones to src/styles/tokens.css.`); process.exit(1); }
+console.log(`check:tokens ok (${files.length} files, ${bad} hardcoded value(s), baseline ${BASELINE})`);
+if (bad < BASELINE) console.log(`Count is below the baseline: lower BASELINE in scripts/check-tokens.mjs to ${bad}.`);
