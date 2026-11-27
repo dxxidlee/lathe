@@ -15,4 +15,13 @@ describe('cleanSandboxMessage', () => {
     expect(cleanSandboxMessage({ type: 'toast', message: { toString: 1 } })).toBeNull();
     expect(cleanSandboxMessage({ type: 'toast', message: 'hi' })).toEqual({ type: 'toast', message: 'hi' });
   });
+  it('accepts plain bounded settings only', () => {
+    expect(cleanSandboxMessage({ type: 'setting', key: 'size', value: { a: [1, 'x', null] } })).toEqual({ type: 'setting', key: 'size', value: { a: [1, 'x', null] } });
+    expect(cleanSandboxMessage({ type: 'setting', key: 'k', remove: true })).toEqual({ type: 'setting', key: 'k', remove: true });
+    expect(cleanSandboxMessage({ type: 'setting', key: '__proto__', value: 1 })).toBeNull();
+    expect(cleanSandboxMessage({ type: 'setting', key: 'a b', value: 1 })).toBeNull();
+    expect(cleanSandboxMessage({ type: 'setting', key: 'k', value: new Date() })).toBeNull();
+    expect(cleanSandboxMessage({ type: 'setting', key: 'k', value: NaN })).toBeNull();
+    expect(cleanSandboxMessage({ type: 'setting', key: 'k', value: 'x'.repeat(17000) })).toBeNull();
+  });
 });

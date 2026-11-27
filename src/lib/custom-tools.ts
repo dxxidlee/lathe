@@ -154,7 +154,7 @@ export async function importLibrary(jsonStr: string): Promise<{ imported: number
 /** Runs a saved tool in its tab with the same isolation as the Make preview: a sandboxed blob iframe with an
     opaque origin, so generated code cannot reach the app's storage, cookies or DOM (DECISIONS.md D11). */
 export function mountCustomTool(tool: CustomTool, ctx: MountContext): () => void {
-  const sb = createSandbox(ctx.stage, tokensCss + '\n' + primitiveCss);
+  const sb = createSandbox(ctx.stage, tokensCss + '\n' + primitiveCss, { inspector: true });
   let ready = false;
   const queued: Asset[] = [];
   const send = (a: Asset) => {
@@ -164,9 +164,14 @@ export function mountCustomTool(tool: CustomTool, ctx: MountContext): () => void
   };
   let errorEl: HTMLPreElement | null = null;
   const offMsg = sb.onMessage(msg => {
-    if (msg.type === 'ready') { ready = true; sb.mount(tool.code, ctx.defaults); queued.splice(0).forEach(send); }
+    if (msg.type === 'ready') { ready = true; sb.mount(tool.code, ctx.defaults, ctx.settings.all()); queued.splice(0).forEach(send); }
     if (msg.type === 'status') ctx.statusbar.set(msg.info ?? {});
     if (msg.type === 'toast' && msg.message) ctx.emit('toast', msg.message);
+    // Written through this tab's own settings (this tool's namespace); sandbox-messages validated key and value.
+    if (msg.type === 'setting' && msg.key) {
+      if (msg.remove) ctx.settings.remove(msg.key);
+      else if (msg.key in ctx.settings.all() || Object.keys(ctx.settings.all()).length < 100) ctx.settings.set(msg.key, msg.value);
+    }
     if (msg.type === 'error') {
       console.error(`[lathe] custom tool "${tool.id}" error`, msg.message);
       if (!errorEl) {

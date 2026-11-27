@@ -1,10 +1,27 @@
 /* Messages a sandboxed tool may send to the app. Kept DOM-free so it is unit-tested in Node. */
 
 export interface SandboxMessage {
-  type: 'ready' | 'status' | 'toast' | 'error';
+  type: 'ready' | 'status' | 'toast' | 'error' | 'setting';
   info?: { name?: string; state?: string; width?: number; height?: number; bytes?: number };
   message?: string;
   stack?: string;
+  /** 'setting': the tool wrote or removed one of its settings. */
+  key?: string;
+  value?: unknown;
+  remove?: boolean;
+}
+
+const SETTING_KEY = /^[\w.:-]{1,100}$/;
+const SETTING_MAX = 16 * 1024;
+/** Plain JSON data only: no class instances, functions, Blobs, Maps, non-finite numbers. */
+function plain(v: unknown, depth = 0): boolean {
+  if (depth > 20) return false;
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (Array.isArray(v)) return v.every(x => plain(x, depth + 1));
+  if (typeof v !== 'object') return false;
+  const proto = Object.getPrototypeOf(v);
+  return (proto === Object.prototype || proto === null) && Object.values(v as object).every(x => plain(x, depth + 1));
 }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : typeof v === 'number' && Number.isFinite(v) ? String(v) : undefined);
@@ -23,6 +40,13 @@ export function cleanSandboxMessage(raw: unknown): SandboxMessage | null {
     }
     case 'toast': { const message = str(d.message, 300); return message ? { type: 'toast', message } : null; }
     case 'error': return { type: 'error', message: str(d.message, 2000) ?? 'Unknown error', stack: str(d.stack, 4000) };
+    case 'setting': {
+      if (typeof d.key !== 'string' || !SETTING_KEY.test(d.key) || d.key === '__proto__') return null;
+      if (d.remove === true) return { type: 'setting', key: d.key, remove: true };
+      if (!plain(d.value)) return null;
+      const json = JSON.stringify(d.value);
+      return json.length <= SETTING_MAX ? { type: 'setting', key: d.key, value: JSON.parse(json) } : null;
+    }
     default: return null;
   }
 }

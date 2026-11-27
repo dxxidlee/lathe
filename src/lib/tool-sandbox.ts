@@ -6,13 +6,22 @@ export type { SandboxMessage };
 
 export interface Sandbox {
   iframe: HTMLIFrameElement;
-  mount(code: string, defaults: Record<string, unknown>): void;
+  /** `settings` are the tool's saved settings, readable synchronously inside the sandbox. */
+  mount(code: string, defaults: Record<string, unknown>, settings?: Record<string, unknown>): void;
   sendAsset(asset: { id: string; name: string; type: string; dataUrl: string }): void;
   onMessage(cb: (msg: SandboxMessage) => void): () => void;
   destroy(): void;
 }
 
-const HARNESS_HTML = (tokens: string, primitives: string) => `<!DOCTYPE html>
+// Optional: show #inspector as a right-hand column, styled like the shell's inspector.
+const INSPECTOR_CSS = `
+body { grid-template-columns: minmax(0, 1fr) var(--inspector-w); }
+body:has(#inspector:empty) { grid-template-columns: 1fr; }
+#inspector { display: block; min-height: 0; overflow-y: auto; overflow-x: hidden; border-left: var(--hairline) solid var(--hairline-color); }
+#inspector:empty { display: none; }
+`;
+
+const HARNESS_HTML = (tokens: string, primitives: string, layout = '') => `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -22,6 +31,7 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr; overf
 #inspector { display: none; }
 ${tokens}
 ${primitives}
+${layout}
 </style>
 </head><body>
 <div id="stage"></div>
@@ -30,6 +40,7 @@ ${primitives}
 const stage = document.getElementById('stage');
 const inspector = document.getElementById('inspector');
 let unmount = null;
+let saved = {};
 
 const ctx = {
   stage,
@@ -51,10 +62,10 @@ const ctx = {
     onChange() { return () => {}; },
   },
   settings: {
-    get(key, fallback) { return fallback; },
-    set() {},
-    remove() {},
-    all() { return {}; },
+    get(key, fallback) { return Object.prototype.hasOwnProperty.call(saved, key) ? saved[key] : fallback; },
+    set(key, value) { saved[key] = value; try { parent.postMessage({ type: 'setting', key, value }, '*'); } catch {} },
+    remove(key) { delete saved[key]; parent.postMessage({ type: 'setting', key, remove: true }, '*'); },
+    all() { return { ...saved }; },
   },
 };
 
@@ -67,6 +78,7 @@ window.addEventListener('message', (e) => {
       stage.textContent = '';
       inspector.textContent = '';
       ctx.defaults = d.defaults || {};
+      saved = d.settings || {};
       const result = new Function('ctx', d.code)(ctx);
       if (typeof result === 'function') unmount = result;
       else if (result && typeof result.unmount === 'function') unmount = result.unmount;
@@ -90,9 +102,9 @@ parent.postMessage({ type: 'ready' }, '*');
 <\/script>
 </body></html>`;
 
-export function createSandbox(container: HTMLElement, css = ''): Sandbox {
+export function createSandbox(container: HTMLElement, css = '', opts: { inspector?: boolean } = {}): Sandbox {
   const tokens = css, primitives = '';
-  const html = HARNESS_HTML(tokens, primitives);
+  const html = HARNESS_HTML(tokens, primitives, opts.inspector ? INSPECTOR_CSS : '');
   const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
 
@@ -113,8 +125,8 @@ export function createSandbox(container: HTMLElement, css = ''): Sandbox {
 
   return {
     iframe,
-    mount(code: string, defaults: Record<string, unknown>) {
-      iframe.contentWindow?.postMessage({ type: 'mount', code, defaults }, '*');
+    mount(code: string, defaults: Record<string, unknown>, settings: Record<string, unknown> = {}) {
+      iframe.contentWindow?.postMessage({ type: 'mount', code, defaults, settings }, '*');
     },
     sendAsset(asset) {
       iframe.contentWindow?.postMessage({ type: 'asset', id: asset.id, name: asset.name, mime: asset.type, dataUrl: asset.dataUrl }, '*');
