@@ -263,6 +263,10 @@ export function mountSubject({ defaults: d, stage, inspector, statusbar, setting
     if (!p || signal.aborted) return;
     it.swatches = p.swatches;
     it.palette = p.swatches.map(s => s.hex);
+    // board items are copies made at add time; fill in their palette now it exists
+    let touched = false;
+    for (const b of boards) for (const bi of b.items) if (bi.sourceId === it.id && !bi.palette?.length) { bi.palette = p.swatches; touched = true; saveBoard(b); }
+    if (touched) renderBoardUI();
     if (!it.width && p.width) { it.width = p.width; it.height = p.height ?? null; }
     updateCard(it);
     if (detailItem?.id === it.id) renderDetail();
