@@ -5,6 +5,7 @@ import { idbGet, idbSet } from './idb';
 import { cloudLoadTools, cloudSaveTool, cloudDeleteTool } from './cloud-library';
 import type { Asset, MountContext } from '../tools/types';
 import { createSandbox } from './tool-sandbox';
+import { settingFits } from './sandbox-messages';
 import tokensCss from '../styles/tokens.css?raw';
 import primitiveCss from '../styles/primitives.css?raw';
 
@@ -47,6 +48,12 @@ export interface CustomTool {
 
 const STORE_KEY = '__custom:tools';
 
+/** A sane custom tool id: can never equal a built-in id, an alias, a deck tab or a reserved `__` key. */
+export const CUSTOM_ID = /^custom-[\w-]+$/;
+/** Storage key for a custom tool's per-tool records (settings, Defaults edits, reset). Sane ids keep their
+    own id, so existing data carries over; anything else gets `custom-~`, which no sane id can produce. */
+export const customStoreId = (id: string) => (CUSTOM_ID.test(id) ? id : `custom-~${id}`);
+
 function migrate(raw: any): CustomTool {
   if (raw.versions) return raw;
   const v: ToolVersion = {
@@ -67,8 +74,9 @@ function migrate(raw: any): CustomTool {
 }
 
 async function loadLocalTools(): Promise<CustomTool[]> {
-  const raw = (await idbGet<any[]>('settings', STORE_KEY)) ?? [];
-  return raw.map(migrate);
+  const raw = await idbGet<unknown>('settings', STORE_KEY);
+  // A corrupted record must never stop the app from starting.
+  return (Array.isArray(raw) ? raw : []).filter(t => t && typeof t === 'object').map(migrate);
 }
 
 export async function loadCustomTools(): Promise<CustomTool[]> {
@@ -141,7 +149,10 @@ export async function importLibrary(jsonStr: string): Promise<{ imported: number
   const ids = new Set(existing.map(t => t.id));
   let imported = 0, skipped = 0;
   for (const raw of incoming) {
+    if (!raw || typeof raw !== 'object') { skipped++; continue; }
     const t = migrate(raw);
+    // Re-id anything that is not a sane custom id (e.g. "bento", "__shell") so it cannot shadow a tool or a reserved key.
+    if (typeof t.id !== 'string' || !CUSTOM_ID.test(t.id)) t.id = `custom-${String(t.id ?? '').replace(/[^\w-]+/g, '-').replace(/^[-_]+/, '') || Date.now().toString(36)}`;
     if (ids.has(t.id)) { skipped++; continue; }
     existing.push(t);
     ids.add(t.id);
@@ -162,15 +173,23 @@ export function mountCustomTool(tool: CustomTool, ctx: MountContext): () => void
     reader.onload = () => sb.sendAsset({ id: a.id, name: a.name, type: a.type, dataUrl: reader.result as string });
     reader.readAsDataURL(a.blob);
   };
+  const pending = new Map<string, { value?: unknown; remove?: boolean }>();
+  let flushTimer = 0;
+  const flush = () => {
+    clearTimeout(flushTimer); flushTimer = 0;
+    for (const [k, w] of pending) { if (w.remove) ctx.settings.remove(k); else ctx.settings.set(k, w.value); }
+    pending.clear();
+  };
   let errorEl: HTMLPreElement | null = null;
   const offMsg = sb.onMessage(msg => {
     if (msg.type === 'ready') { ready = true; sb.mount(tool.code, ctx.defaults, ctx.settings.all()); queued.splice(0).forEach(send); }
     if (msg.type === 'status') ctx.statusbar.set(msg.info ?? {});
     if (msg.type === 'toast' && msg.message) ctx.emit('toast', msg.message);
     // Written through this tab's own settings (this tool's namespace); sandbox-messages validated key and value.
-    if (msg.type === 'setting' && msg.key) {
-      if (msg.remove) ctx.settings.remove(msg.key);
-      else if (msg.key in ctx.settings.all() || Object.keys(ctx.settings.all()).length < 100) ctx.settings.set(msg.key, msg.value);
+    // Coalesced: a tool writing in a loop costs one record write per key per flush.
+    if (msg.type === 'setting' && msg.key && (msg.remove || settingFits(ctx.settings.all(), pending, msg.key))) {
+      pending.set(msg.key, msg.remove ? { remove: true } : { value: msg.value });
+      flushTimer ||= window.setTimeout(flush, 300);
     }
     if (msg.type === 'error') {
       console.error(`[lathe] custom tool "${tool.id}" error`, msg.message);
@@ -186,5 +205,5 @@ export function mountCustomTool(tool: CustomTool, ctx: MountContext): () => void
   const offAssets = ctx.assets.onChange(e => {
     if (e.type === 'load' && e.target === tool.id) { if (ready) send(e.asset); else queued.push(e.asset); }
   });
-  return () => { offMsg(); offAssets(); sb.destroy(); };
+  return () => { offMsg(); offAssets(); flush(); sb.destroy(); };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanSandboxMessage } from '../src/lib/sandbox-messages';
+import { cleanSandboxMessage, settingFits } from '../src/lib/sandbox-messages';
 
 describe('cleanSandboxMessage', () => {
   it('drops unknown types and non-objects', () => {
@@ -23,5 +23,26 @@ describe('cleanSandboxMessage', () => {
     expect(cleanSandboxMessage({ type: 'setting', key: 'k', value: new Date() })).toBeNull();
     expect(cleanSandboxMessage({ type: 'setting', key: 'k', value: NaN })).toBeNull();
     expect(cleanSandboxMessage({ type: 'setting', key: 'k', value: 'x'.repeat(17000) })).toBeNull();
+  });
+  it('rejects shared-reference blow-ups quickly instead of walking them', () => {
+    let v: unknown = 1;
+    for (let i = 0; i < 40; i++) v = { a: v, b: v };
+    const t0 = Date.now();
+    expect(cleanSandboxMessage({ type: 'setting', key: 'k', value: v })).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(200);
+  });
+  it('keeps a __proto__ key inside a value as plain data', () => {
+    const value = JSON.parse('{"__proto__":{"polluted":1}}');
+    const m = cleanSandboxMessage({ type: 'setting', key: 'k', value });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(m?.value)).toBe(Object.prototype);
+  });
+  it('caps setting keys by own keys only', () => {
+    const full = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, i]));
+    expect(settingFits(full, new Map(), 'k5')).toBe(true);
+    expect(settingFits(full, new Map(), 'toString')).toBe(false);
+    expect(settingFits(full, new Map(), 'constructor')).toBe(false);
+    expect(settingFits({ a: 1 }, new Map([['b', 1]]), 'c', 3)).toBe(true);
+    expect(settingFits({ a: 1 }, new Map([['b', 1], ['c', 1]]), 'd', 3)).toBe(false);
   });
 });

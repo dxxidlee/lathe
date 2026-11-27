@@ -9,6 +9,7 @@ import { changedKeys, effective, loadApplied, loadEdits, same, saveApplied, save
 import { useShell } from './state';
 import { resetTool } from '../lib/reset';
 import { ASSET_MIME } from './Tray';
+import { customStoreId } from '../lib/custom-tools';
 import { BottomSheet } from './BottomSheet';
 import { DefaultsPanel } from './DefaultsPanel';
 
@@ -20,6 +21,8 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
   const shell = useShell();
   const navigate = useNavigate();
   const tabId = deckId ? `deck-${deckId}` : entry.id; // status is keyed by tab, as App.tsx names tabs
+  // Per-tool records (settings, Defaults edits, reset) share one store with reserved keys; custom ids are namespaced.
+  const storeId = entry.custom ? customStoreId(entry.id) : entry.id;
   const stageRef = useRef<HTMLDivElement>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>('loading');
@@ -69,10 +72,10 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
 
     (async () => {
       try {
-        if (resetPending.current) { resetPending.current = false; await resetTool(entry.id); }
-        const settingsKey = deckId ? `deck-${deckId}` : entry.id;
+        if (resetPending.current) { resetPending.current = false; await resetTool(storeId); }
+        const settingsKey = deckId ? `deck-${deckId}` : storeId;
         const [tool, settings, savedEdits, applied] = await Promise.all([
-          entry.load!(), loadSettings(settingsKey), loadEdits(entry.id), loadApplied(entry.id), loadAssets(),
+          entry.load!(), loadSettings(settingsKey), loadEdits(storeId), loadApplied(storeId), loadAssets(),
         ]);
         // For deck-{id} tabs: if settings are empty, load deck data from the cloud library
         if (deckId && !settings.get('deck', null)) {
@@ -101,7 +104,7 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
         const changed = changedKeys(applied, values);
         // A changed default replaces the working value saved under the same key.
         for (const k of changed) settings.remove(k);
-        void saveApplied(entry.id, values);
+        void saveApplied(storeId, values);
         setManifest(tool.defaults); setEdits(live);
         const onActivate = (cb: (active: boolean) => void) => {
           activeCbsRef.current.add(cb);
@@ -146,7 +149,7 @@ export function ToolHost({ entry, active = true, deckId }: { entry: ToolEntry; a
 
   const persist = async (next: Edits, remount: boolean) => {
     setEdits(next); editsRef.current = next;
-    await saveEdits(entry.id, next);
+    await saveEdits(storeId, next);
     if (remount) setVersion(v => v + 1);
   };
   const onEdit = (key: string, value: unknown) => {

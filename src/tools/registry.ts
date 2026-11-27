@@ -170,6 +170,8 @@ function entryFor(t: CustomTool): ToolEntry {
 
 export function addCustomEntry(t: CustomTool) {
   if (customEntries.some(e => e.id === t.id)) return;
+  // Stored or cloud tools from before import re-id'd them must not shadow a built-in tool or alias route.
+  if (ID_ALIASES[t.id] || TOOLS.some(e => e.id === t.id) || HIDDEN_TOOLS.some(e => e.id === t.id)) return;
   customEntries.push(entryFor(t));
 }
 
